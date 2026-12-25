@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ai-platform
+  labels:
+    app.kubernetes.io/part-of: ai-platform-runtime
+    ai-platform.io/version: 4.2.1-1.6-LTS

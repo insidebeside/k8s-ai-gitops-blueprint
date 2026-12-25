@@ -1,10 +1,10 @@
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: stailsai
+  name: ai-platform
   labels:
-    app.kubernetes.io/name: stailsai
-    app.kubernetes.io/part-of: stailsai-production-runtime
+    app.kubernetes.io/name: ai-platform
+    app.kubernetes.io/part-of: ai-platform-runtime
 ---
 apiVersion: v1
 kind: Namespace
@@ -12,7 +12,7 @@ metadata:
   name: security
   labels:
     app.kubernetes.io/name: security
-    app.kubernetes.io/part-of: stailsai-production-runtime
+    app.kubernetes.io/part-of: ai-platform-runtime
 ---
 apiVersion: v1
 kind: Namespace
@@ -20,4 +20,4 @@ metadata:
   name: monitoring
   labels:
     app.kubernetes.io/name: monitoring
-    app.kubernetes.io/part-of: stailsai-production-runtime
+    app.kubernetes.io/part-of: ai-platform-runtime

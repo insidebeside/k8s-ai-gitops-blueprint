@@ -4,5 +4,5 @@ metadata:
   name: sealed-secrets
   labels:
     app.kubernetes.io/name: sealed-secrets
-    app.kubernetes.io/part-of: stailsai-production-runtime
+    app.kubernetes.io/part-of: ai-platform-runtime
     app.kubernetes.io/component: secrets-management

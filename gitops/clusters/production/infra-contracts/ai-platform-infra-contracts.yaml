@@ -1,11 +1,11 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: stailsai-infra-contracts
-  namespace: stailsai
+  name: ai-platform-infra-contracts
+  namespace: ai-platform
   labels:
-    app.kubernetes.io/name: stailsai-infra-contracts
-    app.kubernetes.io/part-of: stailsai-production-runtime
+    app.kubernetes.io/name: ai-platform-infra-contracts
+    app.kubernetes.io/part-of: ai-platform-runtime
 data:
   storage-contract.yaml: |  # pragma: allowlist secret
     storageContract:

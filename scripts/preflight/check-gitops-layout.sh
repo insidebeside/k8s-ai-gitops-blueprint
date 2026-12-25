@@ -7,7 +7,7 @@ echo "=== GitOps layout check ==="
 
 test -d "$ROOT"
 test -f "$ROOT/kustomization.yaml"
-test -f "$ROOT/namespace-stailsai.yaml"
+test -f "$ROOT/namespace-ai-platform.yaml"
 test -d "$ROOT/apps"
 test -d "$ROOT/infrastructure"
 test -d "$ROOT/contracts"

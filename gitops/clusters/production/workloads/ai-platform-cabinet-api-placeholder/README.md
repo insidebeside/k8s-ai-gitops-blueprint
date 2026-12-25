@@ -7,7 +7,7 @@ model-serving paths.
 Runtime boundary:
 
 - stateless nginx-unprivileged Deployment
-- one ClusterIP Service named stailsai-cabinet-api-placeholder
+- one ClusterIP Service named ai-platform-cabinet-api-placeholder
 - no RuntimeClass
 - no GPU resources
 - no secrets
