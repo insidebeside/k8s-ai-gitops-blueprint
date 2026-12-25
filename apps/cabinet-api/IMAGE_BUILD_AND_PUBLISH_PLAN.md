@@ -7,7 +7,7 @@ In Stage 30, we will build the Containerfile defined in this directory and publi
 
 ## Planned Steps
 1. **Build Image**: 
-   `docker build -t localhost/stailsai-cabinet-api:0.1.0 -f Containerfile .`
+   `docker build -t localhost/ai-platform-cabinet-api:0.1.0 -f Containerfile .`
 2. **Tag Image**:
    Tag the image appropriately for the production environment registry.
 3. **Publish Image**:

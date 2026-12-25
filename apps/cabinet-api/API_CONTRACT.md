@@ -1,6 +1,6 @@
 # Cabinet API Contract
 
-This document defines the API contract for the initial version of the StailsAI Cabinet API.
+This document defines the API contract for the initial version of the AI Platform Cabinet API.
 
 ## Base URL
 The API runs on port 8080.
