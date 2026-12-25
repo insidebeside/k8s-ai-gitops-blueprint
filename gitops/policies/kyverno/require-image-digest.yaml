@@ -23,5 +23,9 @@ spec:
           Container images must be pinned to an immutable SHA-256 digest (image@sha256:...).
         pattern:
           spec:
+            =(initContainers):
+              - image: "*@sha256:*"
+            =(ephemeralContainers):
+              - image: "*@sha256:*"
             containers:
               - image: "*@sha256:*"

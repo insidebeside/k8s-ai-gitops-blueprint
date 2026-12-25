@@ -14,40 +14,61 @@ results:
     resources:
       - llm-api
     kind: Service
-    namespace: stailsai
+    namespace: ai-platform
     result: pass
   - policy: forbid-vllm-service-name
     rule: block-service-named-vllm
     resources:
       - vllm
     kind: Service
-    namespace: stailsai
+    namespace: ai-platform
     result: fail
   - policy: require-hardened-pods
     rule: check-hardened-pod-security
     resources:
       - compliant-api-pod
     kind: Pod
-    namespace: stailsai
+    namespace: ai-platform
     result: pass
   - policy: require-hardened-pods
     rule: check-hardened-pod-security
     resources:
       - insecure-root-pod
     kind: Pod
-    namespace: stailsai
+    namespace: ai-platform
+    result: fail
+  - policy: require-hardened-pods
+    rule: check-hardened-pod-security
+    resources:
+      - missing-seccomp-pod
+    kind: Pod
+    namespace: ai-platform
+    result: fail
+  - policy: require-hardened-pods
+    rule: check-hardened-pod-security
+    resources:
+      - automount-token-pod
+    kind: Pod
+    namespace: ai-platform
+    result: fail
+  - policy: require-hardened-pods
+    rule: check-hardened-pod-security
+    resources:
+      - uid-zero-pod
+    kind: Pod
+    namespace: ai-platform
     result: fail
   - policy: require-image-digest
     rule: check-image-digest-pin
     resources:
       - compliant-api-pod
     kind: Pod
-    namespace: stailsai
+    namespace: ai-platform
     result: pass
   - policy: require-image-digest
     rule: check-image-digest-pin
     resources:
       - mutable-tag-pod
     kind: Pod
-    namespace: stailsai
+    namespace: ai-platform
     result: fail

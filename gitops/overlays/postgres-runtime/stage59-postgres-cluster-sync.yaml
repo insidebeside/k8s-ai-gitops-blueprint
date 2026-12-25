@@ -1,0 +1,23 @@
+# Opt-in Flux Kustomization for PostgreSQL Cluster runtime activation.
+# Requires ai-platform-postgres-app-credentials to be sealed and committed under
+# gitops/clusters/production/secrets/ before adding this overlay to flux-system/kustomization.yaml.
+# prune: false prevents a GitOps rollback of this sync resource from deleting the database Cluster CR.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: postgres-cluster
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: cloudnativepg-operator
+    - name: ai-platform-secrets
+    - name: ai-platform-namespaces
+    - name: ai-platform-core
+  interval: 1m
+  path: ./gitops/staged-apps/postgres-cluster
+  prune: false
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  timeout: 5m
+  wait: true

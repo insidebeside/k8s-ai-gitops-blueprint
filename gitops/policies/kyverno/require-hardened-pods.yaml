@@ -7,8 +7,9 @@ metadata:
     policies.kyverno.io/category: Pod Security Standards (Restricted)
     policies.kyverno.io/severity: high
     policies.kyverno.io/description: >-
-      Enforces non-root execution, read-only root filesystems, no privilege escalation,
-      and dropping ALL Linux capabilities across workload containers.
+      Enforces non-root execution with numeric non-zero UID/GID, RuntimeDefault seccomp
+      profile, disabled service account token automounting, read-only root filesystems,
+      no privilege escalation, and dropping ALL Linux capabilities across workload containers.
 spec:
   validationFailureAction: Enforce
   background: true
@@ -21,12 +22,33 @@ spec:
                 - Pod
       validate:
         message: >-
-          Pods must set spec.securityContext.runAsNonRoot=true and every container must set
-          allowPrivilegeEscalation=false, readOnlyRootFilesystem=true, and capabilities.drop=["ALL"].
+          Pods must set automountServiceAccountToken=false, runAsNonRoot=true, numeric non-zero
+          runAsUser and runAsGroup, seccompProfile.type=RuntimeDefault, and every container must
+          set allowPrivilegeEscalation=false, readOnlyRootFilesystem=true, and
+          capabilities.drop=["ALL"].
         pattern:
           spec:
+            automountServiceAccountToken: false
             securityContext:
               runAsNonRoot: true
+              runAsUser: ">0"
+              runAsGroup: ">0"
+              seccompProfile:
+                type: RuntimeDefault
+            =(initContainers):
+              - securityContext:
+                  allowPrivilegeEscalation: false
+                  readOnlyRootFilesystem: true
+                  capabilities:
+                    drop:
+                      - ALL
+            =(ephemeralContainers):
+              - securityContext:
+                  allowPrivilegeEscalation: false
+                  readOnlyRootFilesystem: true
+                  capabilities:
+                    drop:
+                      - ALL
             containers:
               - securityContext:
                   allowPrivilegeEscalation: false
