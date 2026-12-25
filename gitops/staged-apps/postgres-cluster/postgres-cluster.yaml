@@ -1,22 +1,22 @@
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
-  name: stailsai-postgres
-  namespace: stailsai
+  name: ai-platform-postgres
+  namespace: ai-platform
   labels:
-    app.kubernetes.io/name: stailsai-postgres
-    app.kubernetes.io/part-of: stailsai
-    stailsai.stage: "55"
-    stailsai.activation: staged-only
+    app.kubernetes.io/name: ai-platform-postgres
+    app.kubernetes.io/part-of: ai-platform-runtime
+    ai-platform.io/stage: "55"
+    ai-platform.io/activation: opt-in-overlay
 spec:
   instances: 1
-  imageName: ghcr.io/cloudnative-pg/postgresql:18.3-system-trixie
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.3-system-trixie@sha256:0f29b435fb501ee534cd0c555d122a6b8e90de477de8e8381c82c5e10d9a9de4
   storage:
     size: 10Gi
   bootstrap:
     initdb:
-      database: stailsai
-      owner: stailsai
+      database: ai_platform
+      owner: ai_platform
       secret:
-        name: stailsai-postgres-app-credentials
+        name: ai-platform-postgres-app-credentials
   enableSuperuserAccess: false

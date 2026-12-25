@@ -1,15 +1,15 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: stailsai-first-workload-candidates
-  namespace: stailsai
+  name: ai-platform-first-workload-candidates
+  namespace: ai-platform
   labels:
-    app.kubernetes.io/name: stailsai-first-workload-candidates
-    app.kubernetes.io/part-of: stailsai-production-runtime
+    app.kubernetes.io/name: ai-platform-first-workload-candidates
+    app.kubernetes.io/part-of: ai-platform-runtime
 data:
   candidates.yaml: |  # pragma: allowlist secret
     recommended:
-      name: stailsai-health-placeholder
+      name: ai-platform-health-placeholder
       type: stateless-http-placeholder
       gpuRequired: false
       runtimeClassRequired: false

@@ -7,10 +7,13 @@ resources:
   - stage12-sync.yaml
   - stage13-sync.yaml
   - stage14-sync.yaml
+  - stage15a-network-policies-sync.yaml
+  - stage15b-kyverno-policies-sync.yaml
   - stage16-health-placeholder-sync.yaml
   - stage19-cabinet-api-placeholder-sync.yaml
   - stage25e-cabinet-api-real-sync.yaml
   - stage32f-sealed-secrets-sync.yaml
   - stage32g-secrets-sync.yaml
   - stage51-cnpg-operator-sync.yaml
-  - stage59-postgres-cluster-sync.yaml
+  # Opt-in PostgreSQL runtime cluster activation is isolated in gitops/overlays/postgres-runtime/
+  # so default bootstrap reconciliation does not deadlock waiting for manually sealed credentials.

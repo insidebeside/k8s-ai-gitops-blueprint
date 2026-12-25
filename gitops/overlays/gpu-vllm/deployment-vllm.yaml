@@ -2,7 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: vllm-api
-  namespace: stailsai
+  namespace: ai-platform
   labels:
     app.kubernetes.io/name: vllm-api
     app.kubernetes.io/part-of: k8s-ai-gitops-blueprint

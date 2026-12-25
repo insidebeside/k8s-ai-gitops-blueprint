@@ -1,11 +1,11 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: stailsai-core-policies
-  namespace: stailsai
+  name: ai-platform-core-policies
+  namespace: ai-platform
   labels:
-    app.kubernetes.io/name: stailsai-core-policies
-    app.kubernetes.io/part-of: stailsai-production-runtime
+    app.kubernetes.io/name: ai-platform-core-policies
+    app.kubernetes.io/part-of: ai-platform-runtime
 data:
   infrastructure-routing-policy.yaml: |
     infrastructureRoutingPolicy:

@@ -6,8 +6,8 @@ Stage 55 prepares a staged CloudNativePG Cluster custom resource only.
 
 - API version: `postgresql.cnpg.io/v1`
 - Kind: `Cluster`
-- Namespace: `stailsai`
-- Cluster name: `stailsai-postgres`
+- Namespace: `ai-platform`
+- Cluster name: `ai-platform-postgres`
 - Instances: `1`
 - Storage request: `10Gi`
 

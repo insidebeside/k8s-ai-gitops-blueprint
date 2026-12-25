@@ -1,18 +1,17 @@
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: postgres-cluster
+  name: ai-platform-network-policies
   namespace: flux-system
 spec:
   dependsOn:
-    - name: cloudnativepg-operator
-    - name: stailsai-namespaces
-    - name: stailsai-core
+    - name: ai-platform-namespaces
+    - name: ai-platform-core
   interval: 1m
-  path: ./gitops/staged-apps/postgres-cluster
+  path: ./gitops/policies/network-policies
   prune: true
   sourceRef:
     kind: GitRepository
     name: flux-system
-  timeout: 5m
+  timeout: 2m
   wait: true

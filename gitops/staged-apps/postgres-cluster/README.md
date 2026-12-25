@@ -1,19 +1,14 @@
-# Staged Postgres Cluster
+# Staged PostgreSQL Cluster
 
-Status: STAGED_MANIFEST_PREPARATION_ONLY
+Status: OPT_IN_OVERLAY_ACTIVATION
 
-This directory contains a staged CloudNativePG Postgres Cluster manifest for future activation. It is not referenced by the active production GitOps path and must not be applied during Stage 55.
+This directory contains the CloudNativePG `Cluster` and `ScheduledBackup` manifests for the `ai-platform` PostgreSQL database.
+It is NOT reconciled by the default production bootstrap chain because `gitops/clusters/production/secrets/kustomization.yaml` intentionally ships empty (`resources: []`).
 
-## Stage 55 Boundary
+## Activation Path
 
-- No runtime mutation.
-- No active GitOps mutation.
-- No database pod creation.
-- No PVC, PV, or StorageClass creation in runtime.
-- No database Secret or SealedSecret creation.
-- No application connection.
-- No public exposure.
+Runtime activation is provided through the explicit opt-in overlay at `gitops/overlays/postgres-runtime/`:
 
-## Future Activation
-
-Future stages must perform static validation, secret strategy confirmation, PVC policy confirmation, backup and restore planning, and controlled activation before this staged manifest can enter the active production GitOps graph.
+1. Seal `ai-platform-postgres-app-credentials` using `postgres-credentials-sealedsecret.example.yaml` and commit it under `gitops/clusters/production/secrets/`.
+2. Enable `gitops/overlays/postgres-runtime` in `gitops/clusters/production/flux-system/kustomization.yaml`.
+3. Confirm the `ai-platform-postgres` Cluster reaches healthy state and `ai-platform-cabinet-api-real` passes `/readyz`.

@@ -1,3 +1,3 @@
 # scripts
 
-Repository support directory for StailsAI Production Runtime.
+Repository support directory for AI Platform Runtime.

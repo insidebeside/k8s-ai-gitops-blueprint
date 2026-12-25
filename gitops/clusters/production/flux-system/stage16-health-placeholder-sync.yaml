@@ -1,13 +1,15 @@
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: stailsai-health-placeholder
+  name: ai-platform-health-placeholder
   namespace: flux-system
 spec:
   dependsOn:
-    - name: stailsai-infra-contracts
+    - name: ai-platform-infra-contracts
+    - name: ai-platform-network-policies
+    - name: ai-platform-kyverno-policies
   interval: 1m
-  path: ./gitops/clusters/production/workloads/stailsai-health-placeholder
+  path: ./gitops/clusters/production/workloads/ai-platform-health-placeholder
   prune: true
   sourceRef:
     kind: GitRepository

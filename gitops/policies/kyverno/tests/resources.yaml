@@ -3,7 +3,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: llm-api
-  namespace: stailsai
+  namespace: ai-platform
 spec:
   type: ClusterIP
   ports:
@@ -15,7 +15,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: vllm
-  namespace: stailsai
+  namespace: ai-platform
 spec:
   type: ClusterIP
   ports:
@@ -27,11 +27,13 @@ apiVersion: v1
 kind: Pod
 metadata:
   name: compliant-api-pod
-  namespace: stailsai
+  namespace: ai-platform
 spec:
+  automountServiceAccountToken: false
   securityContext:
     runAsNonRoot: true
     runAsUser: 10001
+    runAsGroup: 10001
     seccompProfile:
       type: RuntimeDefault
   containers:
@@ -48,8 +50,9 @@ apiVersion: v1
 kind: Pod
 metadata:
   name: insecure-root-pod
-  namespace: stailsai
+  namespace: ai-platform
 spec:
+  automountServiceAccountToken: true
   securityContext:
     runAsNonRoot: false
   containers:
@@ -62,11 +65,83 @@ spec:
 apiVersion: v1
 kind: Pod
 metadata:
-  name: mutable-tag-pod
-  namespace: stailsai
+  name: missing-seccomp-pod
+  namespace: ai-platform
 spec:
+  automountServiceAccountToken: false
   securityContext:
     runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+  containers:
+    - name: api
+      image: ghcr.io/insidebeside/platform-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: automount-token-pod
+  namespace: ai-platform
+spec:
+  automountServiceAccountToken: true
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: api
+      image: ghcr.io/insidebeside/platform-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: uid-zero-pod
+  namespace: ai-platform
+spec:
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 0
+    runAsGroup: 10001
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: api
+      image: ghcr.io/insidebeside/platform-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: mutable-tag-pod
+  namespace: ai-platform
+spec:
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    seccompProfile:
+      type: RuntimeDefault
   containers:
     - name: api
       image: ghcr.io/insidebeside/platform-api:latest

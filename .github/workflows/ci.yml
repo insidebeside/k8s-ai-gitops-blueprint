@@ -2,9 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "fix/**"]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,7 +15,7 @@ jobs:
     name: YAML, Shell, GitOps Layout & Secret Scan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
 
@@ -34,8 +35,11 @@ jobs:
       - name: Run GitOps layout check
         run: ./scripts/preflight/check-gitops-layout.sh
 
+      - name: Run local leak pattern check
+        run: make check-leaks
+
       - name: Run gitleaks
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -43,7 +47,7 @@ jobs:
     name: Kustomize Build & Kubeconform Schema Validation
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Install kustomize & kubeconform
         run: |
@@ -63,13 +67,14 @@ jobs:
             gitops/clusters/production/infra-contracts
             gitops/clusters/production/apps
             gitops/clusters/production/secrets
-            gitops/clusters/production/workloads/stailsai-health-placeholder
-            gitops/clusters/production/workloads/stailsai-cabinet-api-placeholder
+            gitops/clusters/production/workloads/ai-platform-health-placeholder
+            gitops/clusters/production/workloads/ai-platform-cabinet-api-placeholder
             gitops/staged-apps/cabinet-api-real
             gitops/staged-apps/cloudnativepg-operator
             gitops/staged-apps/postgres-cluster
             gitops/policies/network-policies
             gitops/policies/kyverno
+            gitops/overlays/postgres-runtime
             gitops/overlays/gpu-vllm
           )
           for dir in "${TARGETS[@]}"; do
@@ -81,7 +86,7 @@ jobs:
     name: Kyverno Policy Tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Install Kyverno CLI
         run: |
@@ -95,9 +100,9 @@ jobs:
     name: Platform API Tests, Ruff & Container Build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.11"
 

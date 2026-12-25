@@ -1,9 +1,15 @@
+import logging
 import os
 from collections.abc import Callable
+from urllib.parse import quote_plus
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+
+logger = logging.getLogger(__name__)
+
+_FALSE_VALUES = {"0", "false", "no", "off"}
 
 
 class StatusResponse(BaseModel):
@@ -14,6 +20,33 @@ class StatusResponse(BaseModel):
 class VersionResponse(BaseModel):
     version: str
     stage: str
+
+
+def is_db_required() -> bool:
+    """Return True unless REQUIRE_DB is explicitly disabled (fail-closed default)."""
+    raw = os.getenv("REQUIRE_DB", "true").strip().lower()
+    return raw not in _FALSE_VALUES
+
+
+def resolve_database_url() -> str | None:
+    """Resolve PostgreSQL connection URI from DATABASE_URL or discrete PG* env vars."""
+    direct_url = os.getenv("DATABASE_URL", "").strip()
+    if direct_url:
+        return direct_url
+
+    host = os.getenv("PGHOST", "").strip()
+    database = os.getenv("PGDATABASE", "").strip()
+    user = os.getenv("PGUSER", "").strip()
+    password = os.getenv("PGPASSWORD", "").strip()
+    port = os.getenv("PGPORT", "5432").strip() or "5432"
+
+    if host and database and user and password:
+        return (
+            f"postgresql://{quote_plus(user)}:{quote_plus(password)}"
+            f"@{host}:{port}/{quote_plus(database)}"
+        )
+
+    return None
 
 
 def default_postgres_probe(database_url: str) -> None:
@@ -42,7 +75,7 @@ def default_postgres_probe(database_url: str) -> None:
 def create_app(
     db_probe: Callable[[str], None] | None = None,
 ) -> FastAPI:
-    app = FastAPI(title="Platform Cabinet API", version="0.1.0")
+    app = FastAPI(title="AI Platform Cabinet API", version="0.1.0")
     app.state.db_probe = db_probe or default_postgres_probe
 
     @app.get("/", response_model=StatusResponse)
@@ -63,8 +96,14 @@ def create_app(
 
     @app.get("/readyz")
     async def get_readyz(request: Request) -> JSONResponse:
-        database_url = os.getenv("DATABASE_URL", "").strip()
+        database_url = resolve_database_url()
         if not database_url:
+            if is_db_required():
+                logger.warning("Readiness check failed: database configuration is missing while REQUIRE_DB=true")
+                return JSONResponse(
+                    status_code=503,
+                    content={"status": "not_ready", "db": "unconfigured"},
+                )
             return JSONResponse(
                 status_code=200,
                 content={"status": "ready", "db": "unconfigured"},
@@ -73,10 +112,11 @@ def create_app(
         probe: Callable[[str], None] = request.app.state.db_probe
         try:
             probe(database_url)
-        except Exception as exc:  # noqa: BLE001
+        except Exception:
+            logger.exception("PostgreSQL readiness probe failed")
             return JSONResponse(
                 status_code=503,
-                content={"status": "not_ready", "db": "error", "detail": str(exc)},
+                content={"status": "not_ready", "db": "unavailable"},
             )
 
         return JSONResponse(

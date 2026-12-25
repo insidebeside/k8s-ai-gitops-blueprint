@@ -4,17 +4,17 @@
 apiVersion: postgresql.cnpg.io/v1
 kind: ScheduledBackup
 metadata:
-  name: stailsai-postgres-daily-backup
-  namespace: stailsai
+  name: ai-platform-postgres-daily-backup
+  namespace: ai-platform
   labels:
-    app.kubernetes.io/name: stailsai-postgres
+    app.kubernetes.io/name: ai-platform-postgres
     app.kubernetes.io/part-of: k8s-ai-gitops-blueprint
 spec:
   # Run daily at 02:30 UTC (6-field cron format with leading seconds for CNPG)
   schedule: "0 30 2 * * *"
   backupOwnerReference: self
   cluster:
-    name: stailsai-postgres
+    name: ai-platform-postgres
   method: barmanObjectStore
   suspend: true
   immediate: false

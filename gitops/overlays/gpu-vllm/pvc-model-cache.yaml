@@ -1,0 +1,18 @@
+# PersistentVolumeClaim for HuggingFace / vLLM model weight cache.
+# Adjust storageClassName and storage capacity to match your cluster's NVMe/local/CSI storage class.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: model-cache-pvc
+  namespace: ai-platform
+  labels:
+    app.kubernetes.io/name: vllm-api
+    app.kubernetes.io/part-of: k8s-ai-gitops-blueprint
+spec:
+  accessModes:
+    - ReadWriteOnce
+  # Uncomment and set to your cluster's high-throughput StorageClass (for example, local-path or nvme-csi).
+  # storageClassName: local-path
+  resources:
+    requests:
+      storage: 100Gi

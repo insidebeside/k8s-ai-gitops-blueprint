@@ -1,17 +1,17 @@
 # Explicit zero-trust data-plane flows for platform API <-> CloudNativePG primary (-rw:5432)
-# and inbound API traffic on ports 8000/8080.
+# and least-privilege inbound API traffic on TCP 8080.
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: allow-cabinet-api-ingress-and-postgres-egress
-  namespace: stailsai
+  namespace: ai-platform
   labels:
     app.kubernetes.io/part-of: k8s-ai-gitops-blueprint
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: stailsai-cabinet-api-real
+      app.kubernetes.io/name: ai-platform-cabinet-api-real
   policyTypes:
     - Ingress
     - Egress
@@ -19,17 +19,24 @@ spec:
     - from:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: stailsai
+              kubernetes.io/metadata.name: ingress-nginx
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/component: controller
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ai-platform
+          podSelector:
+            matchLabels:
+              ai-platform.io/api-client: "true"
       ports:
-        - protocol: TCP
-          port: 8000
         - protocol: TCP
           port: 8080
   egress:
     - to:
         - podSelector:
             matchLabels:
-              cnpg.io/cluster: stailsai-postgres
+              cnpg.io/cluster: ai-platform-postgres
               cnpg.io/instanceRole: primary
       ports:
         - protocol: TCP
@@ -39,20 +46,23 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: allow-postgres-ingress-from-cabinet-api
-  namespace: stailsai
+  namespace: ai-platform
   labels:
     app.kubernetes.io/part-of: k8s-ai-gitops-blueprint
 spec:
   podSelector:
     matchLabels:
-      cnpg.io/cluster: stailsai-postgres
+      cnpg.io/cluster: ai-platform-postgres
   policyTypes:
     - Ingress
   ingress:
     - from:
-        - podSelector:
+        - namespaceSelector:
             matchLabels:
-              app.kubernetes.io/name: stailsai-cabinet-api-real
+              kubernetes.io/metadata.name: ai-platform
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ai-platform-cabinet-api-real
       ports:
         - protocol: TCP
           port: 5432

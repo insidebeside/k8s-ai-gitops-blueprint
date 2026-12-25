@@ -4,7 +4,7 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: vllm-quant-breakpoint-bench
-  namespace: stailsai
+  namespace: ai-platform
   labels:
     app.kubernetes.io/name: vllm-quant-breakpoint-bench
     app.kubernetes.io/part-of: k8s-ai-gitops-blueprint
@@ -32,7 +32,7 @@ spec:
           imagePullPolicy: IfNotPresent
           env:
             - name: OPENAI_BASE_URL
-              value: http://llm-api.stailsai.svc.cluster.local:8000/v1
+              value: http://llm-api.ai-platform.svc.cluster.local:8000/v1
             - name: BENCH_OUTPUT_DIR
               value: /tmp/bench-results
           securityContext:

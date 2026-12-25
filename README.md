@@ -1,99 +1,123 @@
 # k8s-ai-gitops-blueprint
 
-A progressive-activation Kubernetes GitOps reference blueprint combining FluxCD, Bitnami Sealed Secrets, CloudNativePG, Zero-Trust NetworkPolicies, enforceable Kyverno ClusterPolicies, and an optional GPU/vLLM inference overlay.
-Every active control-plane manifest is structured for staged activation and controlled rollback drills rather than single-shot cluster bootstrap.
-This repository is an infrastructure and platform-engineering blueprint, not a turnkey AI application runtime; GPU/vLLM serving and full application logic remain explicitly isolated as optional overlays and minimal service boundaries.
+A progressive-activation Kubernetes GitOps reference blueprint combining FluxCD, Cilium/eBPF networking, Bitnami Sealed Secrets, CloudNativePG, least-privilege Zero-Trust NetworkPolicies, enforceable Kyverno ClusterPolicies, a hardened FastAPI boundary service, and opt-in PostgreSQL and GPU/vLLM overlays.
 
-## Architecture
+Every active control-plane manifest is structured for staged activation, fail-closed security enforcement, and controlled rollback drills rather than single-shot cluster bootstrap.
+
+## Flux Stage Dependency Graph
 
 ```mermaid
 flowchart LR
-  subgraph CP["Validated Control Plane (CPU / Active GitOps Path)"]
-    direction TB
-    Flux["FluxCD v2.8.7<br/>Staged Kustomizations"]
-    SS["Bitnami Sealed Secrets<br/>HelmRelease + Example Templates"]
-    NP["Zero-Trust NetworkPolicies<br/>default-deny + DNS + API->PG"]
-    KY["Kyverno ClusterPolicies<br/>Service/vllm ban + Hardened Pods + Digest Pin"]
-    API["apps/cabinet-api<br/>Non-Root FastAPI (/healthz, /livez, /readyz)"]
-    CNPG["CloudNativePG v1.29.1<br/>prune: false CRD Safety"]
-    PG["PostgreSQL 18.3 Cluster<br/>+ ScheduledBackup (S3/MinIO)"]
+  NS["stage12: ai-platform-namespaces"]
+  CORE["stage12: ai-platform-core"]
+  SKEL["stage13: ai-platform-app-skeleton"]
+  CONTRACTS["stage14: ai-platform-infra-contracts"]
+  NETPOL["stage15a: ai-platform-network-policies"]
+  KYV["stage15b: ai-platform-kyverno-policies"]
+  SSCTRL["stage32f: sealed-secrets-controller"]
+  SECRETS["stage32g: ai-platform-secrets"]
+  CNPG["stage51: cloudnativepg-operator<br/>(prune: false)"]
+  HEALTH["stage16: health-placeholder"]
+  CAPH["stage19: cabinet-api-placeholder"]
+  API["stage25e: cabinet-api-real<br/>(REQUIRE_DB=true)"]
 
-    Flux --> SS
-    Flux --> NP
-    Flux --> KY
-    Flux --> API
-    Flux --> CNPG
-    CNPG --> PG
-    API -->|"TCP 5432 (SELECT 1 /readyz)"| PG
+  subgraph OPT["Opt-In Overlays (Explicit Activation)"]
+    PG["overlays/postgres-runtime<br/>stage59: postgres-cluster (prune: false)"]
+    VLLM["overlays/gpu-vllm<br/>PVC + llm-api + vLLM"]
   end
 
-  subgraph GPU["Optional GPU / vLLM Overlay (gitops/overlays/gpu-vllm)"]
-    direction TB
-    GPUOp["NVIDIA GPU Operator<br/>(example HelmRelease)"]
-    SVC["Service: llm-api:8000<br/>(Service/vllm forbidden)"]
-    VLLM["vLLM Deployment<br/>--kv-cache-dtype auto"]
-    BENCH["Benchmark Job Template<br/>vllm-quant-breakpoint-bench"]
+  NS --> CORE
+  CORE --> SKEL
+  SKEL --> CONTRACTS
+  NS --> NETPOL
+  CORE --> NETPOL
+  NS --> KYV
+  CORE --> KYV
+  NS --> SSCTRL
+  SSCTRL --> SECRETS
+  NS --> SECRETS
+  NS --> CNPG
+  CORE --> CNPG
 
-    GPUOp -.-> VLLM
-    SVC --> VLLM
-    BENCH -.->|"HTTP :8000/v1"| SVC
-  end
+  CONTRACTS --> HEALTH
+  NETPOL --> HEALTH
+  KYV --> HEALTH
 
-  API -.->|"Optional internal inference"| SVC
+  CONTRACTS --> CAPH
+  NETPOL --> CAPH
+  KYV --> CAPH
+
+  CONTRACTS --> API
+  NETPOL --> API
+  KYV --> API
+  SECRETS --> API
+
+  CNPG -.-> PG
+  SECRETS -.-> PG
+  API -.->|"TCP 5432 (/readyz)"| PG
+  API -.->|"TCP 8000 (llm-api)"| VLLM
 ```
 
-## Key Production Design Decisions
+## Flux Stage & Overlay Matrix
+
+| Stage / Overlay | Flux Kustomization | Path | Dependencies | Responsibility |
+| --- | --- | --- | --- | --- |
+| `stage12` | `ai-platform-namespaces` | `gitops/clusters/production/namespaces` | Root `flux-system` | Base namespaces (`ai-platform`, `security`, `monitoring`) |
+| `stage12` | `ai-platform-core` | `gitops/clusters/production/core` | `ai-platform-namespaces` | Inert core governance policy ConfigMaps |
+| `stage13` | `ai-platform-app-skeleton` | `gitops/clusters/production/app-skeleton` | `ai-platform-core` | Declarative application module boundary ConfigMap |
+| `stage14` | `ai-platform-infra-contracts` | `gitops/clusters/production/infra-contracts` | `ai-platform-app-skeleton` | Declarative storage, RAG, LLM, and secret contracts |
+| `stage15a` | `ai-platform-network-policies` | `gitops/policies/network-policies` | `namespaces`, `core` | `default-deny-all`, `allow-dns`, least-privilege API and Postgres flows |
+| `stage15b` | `ai-platform-kyverno-policies` | `gitops/policies/kyverno` | `namespaces`, `core` | `forbid-vllm-service-name`, `require-hardened-pods`, `require-image-digest` |
+| `stage32f` | `sealed-secrets-controller` | `gitops/clusters/production/infrastructure/sealed-secrets` | `ai-platform-namespaces` | Bitnami Sealed Secrets controller HelmRelease |
+| `stage32g` | `ai-platform-secrets` | `gitops/clusters/production/secrets` | `sealed-secrets-controller`, `namespaces` | Cluster-sealed `SealedSecret` objects (empty in public blueprint) |
+| `stage51` | `cloudnativepg-operator` | `gitops/staged-apps/cloudnativepg-operator` | `namespaces`, `core` | Vendored CloudNativePG v1.29.1 operator (`prune: false`) |
+| `stage16` | `ai-platform-health-placeholder` | `gitops/clusters/production/workloads/ai-platform-health-placeholder` | `infra-contracts`, `network-policies`, `kyverno-policies` | Digest-pinned non-root smoke workload |
+| `stage19` | `ai-platform-cabinet-api-placeholder` | `gitops/clusters/production/workloads/ai-platform-cabinet-api-placeholder` | `infra-contracts`, `network-policies`, `kyverno-policies` | Digest-pinned API boundary placeholder |
+| `stage25e` | `ai-platform-cabinet-api-real` | `gitops/staged-apps/cabinet-api-real` | `infra-contracts`, `network-policies`, `kyverno-policies`, `secrets` | Hardened FastAPI Deployment (`REQUIRE_DB=true`, fail-closed `/readyz`) |
+| Opt-in `stage59` | `postgres-cluster` | `gitops/overlays/postgres-runtime` -> `gitops/staged-apps/postgres-cluster` | `cloudnativepg-operator`, `ai-platform-secrets`, `namespaces`, `core` | PostgreSQL 18.3 Cluster (`prune: false`) + `ScheduledBackup`, enabled after sealing credentials |
+| Opt-in GPU | External Flux sync | `gitops/overlays/gpu-vllm` | NVIDIA RuntimeClass + GPU Operator | `model-cache-pvc`, `llm-api` Service, hardened vLLM Deployment (`--kv-cache-dtype auto`) |
+
+## Key Engineering Decisions
 
 1. **Hard ban on Kubernetes `Service` named `vllm`:**
-   Kubernetes automatically injects `<SERVICE>_PORT=tcp://<ip>:<port>` environment variables into pods in the same namespace. A Service named `vllm` injects `VLLM_PORT=tcp://...`, which collides with vLLM's integer port configuration and crashes startup. This repo enforces the ban in both preflight checks (`scripts/preflight/check-gitops-layout.sh`) and an enforceable Kyverno policy (`gitops/policies/kyverno/forbid-vllm-service-name.yaml`). Inference Services must be named `llm-api`.
-2. **CloudNativePG operator CRD protection (`prune: false`):**
-   `gitops/clusters/production/flux-system/stage51-cnpg-operator-sync.yaml` explicitly sets `prune: false`. Removing the operator Kustomization during a GitOps rollback will not cascade-delete CloudNativePG CRDs or wipe live PostgreSQL `Cluster` custom resources.
-3. **Staged progressive activation and rollback drills:**
-   Flux `Kustomization` resources are split into explicit dependency stages (`namespaces -> core -> app-skeleton -> infra-contracts -> workloads / secrets / cnpg-operator -> postgres-cluster`) so each layer can be validated, rolled back, and rolled forward independently.
-4. **Hardened, non-root, digest-pinned workloads by default:**
-   Workloads enforce `runAsNonRoot: true`, numeric UID/GID `10001:10001`, `readOnlyRootFilesystem: true`, `allowPrivilegeEscalation: false`, `seccompProfile: RuntimeDefault`, `capabilities.drop: [ALL]`, `automountServiceAccountToken: false`, and `@sha256:` image digest pinning, backed by Kyverno `ClusterPolicy` rules and `kyverno test` fixtures.
-5. **Default `--kv-cache-dtype auto` for hybrid Mamba/Attention models:**
-   The optional vLLM overlay (`gitops/overlays/gpu-vllm/deployment-vllm.yaml`) defaults to `--kv-cache-dtype auto` rather than forcing FP8 KV cache quantization, which breaks or degrades hybrid Mamba/Attention architectures. For empirical quantization breakpoint measurements across model families, see the companion benchmark suite: [vllm-quant-breakpoint-bench](https://github.com/insidebeside/vllm-quant-breakpoint-bench).
+   Kubernetes injects `<SERVICE>_PORT=tcp://<ip>:<port>` into pods in the same namespace. A Service named `vllm` injects `VLLM_PORT=tcp://...`, which collides with vLLM's integer port variable and crashes startup. Both `scripts/preflight/check-gitops-layout.sh` and `gitops/policies/kyverno/forbid-vllm-service-name.yaml` block `Service/vllm`. Inference Services must be named `llm-api`.
+2. **Fail-closed FastAPI readiness and unified secret contract:**
+   `apps/cabinet-api` resolves PostgreSQL configuration from `DATABASE_URL` or discrete `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD` variables matching the CloudNativePG `ai-platform-postgres-app-credentials` Secret (`database`, `username`, `password`). With `REQUIRE_DB=true` (default in production manifests and code), `/readyz` returns HTTP `503` whenever credentials are missing or PostgreSQL is unreachable, logs exceptions server-side, and returns only a sanitized JSON payload (`{"status": "not_ready", "db": "unavailable"}`).
+3. **CRD and database data safety (`prune: false`):**
+   Both `stage51-cnpg-operator-sync.yaml` and `gitops/overlays/postgres-runtime/stage59-postgres-cluster-sync.yaml` set `prune: false` so GitOps rollbacks cannot cascade-delete CloudNativePG CRDs or wipe PostgreSQL `Cluster` custom resources.
+4. **No default bootstrap deadlock:**
+   Because `gitops/clusters/production/secrets/kustomization.yaml` intentionally ships empty (`resources: []`), PostgreSQL Cluster activation lives in the opt-in overlay `gitops/overlays/postgres-runtime/` so default Flux bootstrap never deadlocks waiting for manually sealed secrets.
+5. **Enforced Pod security and digest pinning:**
+   All active and placeholder workloads are pinned by `@sha256:` digest and enforce `automountServiceAccountToken: false`, `runAsNonRoot: true`, numeric non-zero `runAsUser`/`runAsGroup`, `seccompProfile.type: RuntimeDefault`, `readOnlyRootFilesystem: true`, `allowPrivilegeEscalation: false`, and `capabilities.drop: [ALL]`, verified by Kyverno `ClusterPolicy` tests.
+6. **Default `--kv-cache-dtype auto` for hybrid Mamba/Attention models:**
+   `gitops/overlays/gpu-vllm/deployment-vllm.yaml` defaults to `--kv-cache-dtype auto` rather than forcing FP8 KV cache quantization. See the companion benchmark research in [vllm-quant-breakpoint-bench](https://github.com/insidebeside/vllm-quant-breakpoint-bench).
 
-## Repository Layout
+## CI Static Verification vs Live Cluster Prerequisites
 
-| Path | Purpose |
-| --- | --- |
-| `apps/cabinet-api/` | Minimal hardened FastAPI platform service (`/`, `/healthz`, `/livez`, `/readyz`, `/version`), non-root `Containerfile`, and `pytest` unit test suite |
-| `gitops/clusters/production/` | FluxCD v2.8.7 control-plane sync manifests, namespaces, core ConfigMaps, Sealed Secrets HelmRelease + example template, and baseline workloads |
-| `gitops/staged-apps/` | Progressive-activation packages: `cabinet-api-real`, `cloudnativepg-operator` (vendored v1.29.1), and `postgres-cluster` (PostgreSQL 18.3 + `ScheduledBackup`) |
-| `gitops/policies/network-policies/` | Zero-Trust Kubernetes `NetworkPolicy` set (`default-deny-all`, `allow-dns`, `allow-api-to-postgres`) |
-| `gitops/policies/kyverno/` | Enforceable Kyverno `ClusterPolicy` manifests (`forbid-vllm-service-name`, `require-hardened-pods`, `require-image-digest`) and `kyverno test` fixtures |
-| `gitops/overlays/gpu-vllm/` | Optional GPU/vLLM Kustomize overlay (`llm-api` Service, hardened vLLM Deployment, GPU Operator example, and benchmark Job template) |
-| `scripts/preflight/` | Read-only static layout and secret preflight scripts |
-| `.github/workflows/ci.yml` | Automated CI pipeline (`yamllint`, `kustomize build`, `kubeconform`, `kyverno test`, `shellcheck`, `gitleaks`, `ruff`, `pytest`, container build) |
+This repository separates what automated CI proves statically from what must be provisioned on a live Kubernetes cluster.
+
+| Verification Scope | Automated in CI (No Cluster Required) | Live Cluster Prerequisite (Operator Action) |
+| --- | --- | --- |
+| Manifest & schema integrity | `yamllint`, `kustomize build` across all 16 targets, `kubeconform -strict` | Target Kubernetes API server (k0s / upstream K8s) with FluxCD v2.8.7 bootstrapped |
+| Admission policy enforcement | `kyverno test` against positive and negative fixtures (`forbid-vllm-service-name`, `require-hardened-pods`, `require-image-digest`) | Kyverno controller and `kyverno.io/v1` CRDs pre-installed before reconciling `stage15b` |
+| Network segmentation | Schema and layout validation of `default-deny-all`, `allow-dns`, and least-privilege API/PostgreSQL NetworkPolicies | CNI supporting Kubernetes `NetworkPolicy` (e.g., Cilium/eBPF) and labeled `ingress-nginx` / `ai-platform.io/api-client: "true"` clients |
+| Application & container hygiene | `ruff`, `pytest` (all `/readyz` fail-closed and sanitization paths), `docker build` | Build and push `apps/cabinet-api` to your registry and replace placeholder `@sha256:0000...` digests |
+| Secrets & PostgreSQL activation | `gitleaks`, `make check-leaks`, `shellcheck`, SealedSecret example schema validation | Seal `ai-platform-postgres-app-credentials` with `kubeseal` into `gitops/clusters/production/secrets/`, then enable `gitops/overlays/postgres-runtime` |
+| GPU / vLLM inference overlay | `kustomize build` + `kubeconform` on `pvc-model-cache.yaml`, `service-llm-api.yaml`, `deployment-vllm.yaml` | Pre-installed NVIDIA GPU Operator, `runtimeClassName: nvidia`, StorageClass for `model-cache-pvc`, and verified `vllm/vllm-openai` digest |
 
 ## Local Validation Quickstart
 
-Run all local static gates without needing a Kubernetes cluster:
+Run all local static gates without a Kubernetes cluster:
 
 ```bash
 make check
 ```
 
-`make check` validates:
-- YAML syntax across all `.yaml`/`.yml` files (`yaml.safe_load_all`)
-- Shell syntax (`bash -n`) on all `.sh` scripts
-- GitOps layout and `Service/vllm` prohibition (`scripts/preflight/check-gitops-layout.sh`)
-- `apps/cabinet-api` unit tests (`pytest`) covering `/`, `/healthz`, `/livez`, `/version`, and `/readyz` (healthy, failing, and unconfigured DB paths)
-- Repository-wide secret and internal-identifier leak scan
-
-## Secrets & Live Cluster Activation
-
-No real secrets, kubeconfigs, or cluster-encrypted `SealedSecret` ciphertexts are committed to this repository. Before activating on a target cluster:
-
-1. Update `spec.url` in `gitops/clusters/production/flux-system/gotk-sync.yaml` to point to your fork.
-2. Seal cluster-specific registry and database secrets using `kubeseal` from the `*.example.yaml` templates in `gitops/clusters/production/secrets/` and `gitops/staged-apps/postgres-cluster/`.
-3. Replace placeholder `@sha256:0000...` digests in workload manifests with digests built from your own registry.
+To add private/local leak-scan patterns without modifying tracked files, create a gitignored `.local-scan-patterns` file (one regular expression per line).
 
 ## Related Repositories
 
-- [vllm-quant-breakpoint-bench](https://github.com/insidebeside/vllm-quant-breakpoint-bench): Empirical quantization and KV-cache breakpoint benchmarks for vLLM serving, integrated via `gitops/overlays/gpu-vllm/benchmark-job.example.yaml`.
+- [vllm-quant-breakpoint-bench](https://github.com/insidebeside/vllm-quant-breakpoint-bench): Empirical quantization, KV-cache, and CUDA kernel breakpoint research for vLLM serving across A100, RTX PRO 6000, and B200 GPUs.
 
 ## License
 
