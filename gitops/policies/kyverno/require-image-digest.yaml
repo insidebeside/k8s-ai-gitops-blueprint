@@ -1,0 +1,27 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-image-digest
+  annotations:
+    policies.kyverno.io/title: Require Image Digest Pinning
+    policies.kyverno.io/category: Supply Chain Security
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/description: >-
+      Requires all workload container images to be pinned by immutable @sha256: digest.
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: check-image-digest-pin
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      validate:
+        message: >-
+          Container images must be pinned to an immutable SHA-256 digest (image@sha256:...).
+        pattern:
+          spec:
+            containers:
+              - image: "*@sha256:*"

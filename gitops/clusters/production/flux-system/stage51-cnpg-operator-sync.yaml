@@ -1,0 +1,17 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: cloudnativepg-operator
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: stailsai-namespaces
+    - name: stailsai-core
+  interval: 1m
+  path: ./gitops/staged-apps/cloudnativepg-operator
+  prune: false
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  timeout: 5m
+  wait: true

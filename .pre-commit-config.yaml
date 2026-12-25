@@ -1,0 +1,32 @@
+repos:
+  - repo: local
+    hooks:
+      - id: markdownlint-docs
+        name: markdownlint repository docs
+        entry: markdownlint-cli2
+        language: system
+        pass_filenames: false
+
+      - id: yamllint-gitops
+        name: yamllint gitops manifests
+        entry: yamllint -c .yamllint gitops
+        language: system
+        pass_filenames: false
+
+      - id: shellcheck-preflight
+        name: shellcheck preflight scripts
+        entry: bash -c "shellcheck scripts/preflight/*.sh"
+        language: system
+        pass_filenames: false
+
+      - id: gitops-layout-check
+        name: gitops layout check
+        entry: ./scripts/preflight/check-gitops-layout.sh
+        language: system
+        pass_filenames: false
+
+      - id: secrets-check
+        name: secrets preflight check
+        entry: ./scripts/preflight/check-for-secrets.sh
+        language: system
+        pass_filenames: false

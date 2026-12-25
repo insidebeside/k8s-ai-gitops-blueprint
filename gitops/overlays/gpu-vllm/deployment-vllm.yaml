@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vllm-api
+  namespace: stailsai
+  labels:
+    app.kubernetes.io/name: vllm-api
+    app.kubernetes.io/part-of: k8s-ai-gitops-blueprint
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: vllm
+  template:
+    metadata:
+      labels:
+        app: vllm
+        app.kubernetes.io/name: vllm-api
+        app.kubernetes.io/part-of: k8s-ai-gitops-blueprint
+    spec:
+      runtimeClassName: nvidia
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 600
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: vllm
+          # Replace placeholder digest with a verified vLLM OpenAI image digest before activation.
+          image: docker.io/vllm/vllm-openai@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          env:
+            - name: HF_HOME
+              value: /cache/huggingface
+            - name: XDG_CACHE_HOME
+              value: /tmp/.cache
+          args:
+            - --model
+            - Qwen/Qwen2.5-7B-Instruct-AWQ
+            - --host
+            - 0.0.0.0
+            - --port
+            - "8000"
+            # Default to --kv-cache-dtype auto for hybrid Mamba/Attention models;
+            # forcing fp8 KV cache degrades accuracy or crashes on hybrid architectures.
+            # Empirical breakpoints: https://github.com/insidebeside/vllm-quant-breakpoint-bench
+            - --kv-cache-dtype
+            - auto
+            - --gpu-memory-utilization
+            - "0.85"
+            - --max-model-len
+            - "4096"
+          resources:
+            limits:
+              nvidia.com/gpu: "1"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 60
+            periodSeconds: 20
+          volumeMounts:
+            - name: model-cache
+              mountPath: /cache/huggingface
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: model-cache
+          persistentVolumeClaim:
+            claimName: model-cache-pvc
+        - name: tmp
+          emptyDir: {}

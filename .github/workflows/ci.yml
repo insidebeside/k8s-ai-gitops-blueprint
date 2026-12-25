@@ -1,0 +1,116 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-static:
+    name: YAML, Shell, GitOps Layout & Secret Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install yamllint & shellcheck
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq yamllint shellcheck
+
+      - name: Run yamllint
+        run: yamllint -c .yamllint gitops
+
+      - name: Run shellcheck
+        run: |
+          bash -n .detect-secrets-filter.sh scripts/preflight/*.sh
+          shellcheck scripts/preflight/*.sh
+
+      - name: Run GitOps layout check
+        run: ./scripts/preflight/check-gitops-layout.sh
+
+      - name: Run gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  kustomize-and-kubeconform:
+    name: Kustomize Build & Kubeconform Schema Validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install kustomize & kubeconform
+        run: |
+          curl -sSL "https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh" | bash
+          sudo mv kustomize /usr/local/bin/kustomize
+          curl -sSL "https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz" | tar -xz -C /tmp kubeconform
+          sudo mv /tmp/kubeconform /usr/local/bin/kubeconform
+
+      - name: Build and validate Kustomize overlays
+        run: |
+          set -euo pipefail
+          TARGETS=(
+            gitops/clusters/production
+            gitops/clusters/production/namespaces
+            gitops/clusters/production/core
+            gitops/clusters/production/app-skeleton
+            gitops/clusters/production/infra-contracts
+            gitops/clusters/production/apps
+            gitops/clusters/production/secrets
+            gitops/clusters/production/workloads/stailsai-health-placeholder
+            gitops/clusters/production/workloads/stailsai-cabinet-api-placeholder
+            gitops/staged-apps/cabinet-api-real
+            gitops/staged-apps/cloudnativepg-operator
+            gitops/staged-apps/postgres-cluster
+            gitops/policies/network-policies
+            gitops/policies/kyverno
+            gitops/overlays/gpu-vllm
+          )
+          for dir in "${TARGETS[@]}"; do
+            echo "=== kustomize build ${dir} ==="
+            kustomize build "${dir}" | kubeconform -strict -ignore-missing-schemas -summary
+          done
+
+  kyverno-policy-tests:
+    name: Kyverno Policy Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Kyverno CLI
+        run: |
+          curl -sSL "https://github.com/kyverno/kyverno/releases/download/v1.13.4/kyverno-cli_v1.13.4_linux_x86_64.tar.gz" | tar -xz -C /tmp kyverno
+          sudo mv /tmp/kyverno /usr/local/bin/kyverno
+
+      - name: Run kyverno test
+        run: kyverno test gitops/policies/kyverno/tests
+
+  python-api-and-container:
+    name: Platform API Tests, Ruff & Container Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install test & lint dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r apps/cabinet-api/requirements.txt pytest httpx ruff
+
+      - name: Run ruff lint
+        run: ruff check apps/cabinet-api
+
+      - name: Run pytest
+        run: PYTHONPATH=apps/cabinet-api pytest -v apps/cabinet-api/tests
+
+      - name: Verify Containerfile build
+        run: docker build -f apps/cabinet-api/Containerfile -t platform-api:ci apps/cabinet-api

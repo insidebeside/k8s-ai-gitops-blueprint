@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: stailsai-cabinet-api-real
+  namespace: stailsai
+  labels:
+    app.kubernetes.io/name: stailsai-cabinet-api-real
+    app.kubernetes.io/part-of: stailsai
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: stailsai-cabinet-api-real
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      protocol: TCP

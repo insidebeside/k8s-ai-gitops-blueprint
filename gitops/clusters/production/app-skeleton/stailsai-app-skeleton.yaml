@@ -1,0 +1,61 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: stailsai-app-skeleton
+  namespace: stailsai
+  labels:
+    app.kubernetes.io/name: stailsai-app-skeleton
+    app.kubernetes.io/part-of: stailsai-production-runtime
+data:
+  modules.yaml: |
+    modules:
+      - name: cloudnative-pg
+        stage: future
+        workloadCreated: false
+      - name: redis
+        stage: future
+        workloadCreated: false
+      - name: qdrant
+        stage: future
+        workloadCreated: false
+      - name: temporal
+        stage: future
+        workloadCreated: false
+      - name: llm-api-interface
+        stage: future
+        workloadCreated: false
+        requiredServiceName: llm-api
+        forbiddenServiceName: vllm
+      - name: model-gateway
+        stage: future
+        workloadCreated: false
+      - name: application-scoring
+        stage: future
+        workloadCreated: false
+      - name: redaction-engine
+        stage: future
+        workloadCreated: false
+      - name: semantic-integrity-gate
+        stage: future
+        workloadCreated: false
+      - name: fallback-quality-gate
+        stage: future
+        workloadCreated: false
+      - name: voice-gateway
+        stage: future
+        workloadCreated: false
+      - name: stt
+        stage: future
+        workloadCreated: false
+      - name: twenty-crm
+        stage: future
+        workloadCreated: false
+      - name: cabinet-api
+        stage: future
+        workloadCreated: false
+      - name: rag-api
+        stage: future
+        workloadCreated: false
+      - name: monitoring
+        stage: future
+        workloadCreated: false

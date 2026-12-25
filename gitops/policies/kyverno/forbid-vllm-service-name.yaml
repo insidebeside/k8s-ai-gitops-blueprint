@@ -1,0 +1,33 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: forbid-vllm-service-name
+  annotations:
+    policies.kyverno.io/title: Forbid Kubernetes Service Named vllm
+    policies.kyverno.io/category: AI Platform Guardrails
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: >-
+      Blocks any Kubernetes Service with metadata.name equal to "vllm".
+      A Service named "vllm" causes Kubernetes to inject VLLM_PORT=tcp://<ip>:<port>
+      into every pod in the namespace, colliding with vLLM's own integer port env var
+      and crashing inference startup. Use "llm-api" instead.
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: block-service-named-vllm
+      match:
+        any:
+          - resources:
+              kinds:
+                - Service
+      validate:
+        message: >-
+          Kubernetes Service metadata.name "vllm" is forbidden because Kubernetes injects
+          VLLM_PORT=tcp://... into pods and breaks vLLM startup. Name the Service "llm-api".
+        deny:
+          conditions:
+            any:
+              - key: "{{ request.object.metadata.name }}"
+                operator: Equals
+                value: vllm

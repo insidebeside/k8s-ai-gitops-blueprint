@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: stailsai-first-workload-candidates
+  namespace: stailsai
+  labels:
+    app.kubernetes.io/name: stailsai-first-workload-candidates
+    app.kubernetes.io/part-of: stailsai-production-runtime
+data:
+  candidates.yaml: |  # pragma: allowlist secret
+    recommended:
+      name: stailsai-health-placeholder
+      type: stateless-http-placeholder
+      gpuRequired: false
+      runtimeClassRequired: false
+      secretsRequired: false  # pragma: allowlist secret
+      persistentStorageRequired: false
+      externalAccessRequired: false
+      createsBusinessData: false
+      rollbackComplexity: low
+
+    deferred:
+      - name: vllm-api
+        reason: requires GPU/runtimeClass/model cache approval
+      - name: qdrant
+        reason: requires storage and RAG consistency policy approval
+      - name: temporal
+        reason: requires database and durable execution acceptance
+      - name: redis
+        reason: requires cache policy and persistence decision
+      - name: cabinet-api
+        reason: should follow after health placeholder proves workload reconcile

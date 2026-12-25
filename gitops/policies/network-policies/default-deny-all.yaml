@@ -1,0 +1,12 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: stailsai
+  labels:
+    app.kubernetes.io/part-of: k8s-ai-gitops-blueprint
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress

@@ -1,0 +1,7 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Optional GPU / vLLM inference overlay.
+# Activate only on clusters with NVIDIA RuntimeClass and GPU Operator installed.
+resources:
+  - service-llm-api.yaml
+  - deployment-vllm.yaml

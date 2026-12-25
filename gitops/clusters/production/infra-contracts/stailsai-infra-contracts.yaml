@@ -1,0 +1,60 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: stailsai-infra-contracts
+  namespace: stailsai
+  labels:
+    app.kubernetes.io/name: stailsai-infra-contracts
+    app.kubernetes.io/part-of: stailsai-production-runtime
+data:
+  storage-contract.yaml: |  # pragma: allowlist secret
+    storageContract:
+      enabled: true
+      futureComponents:
+        - cloudnative-pg
+        - redis
+        - qdrant
+        - minio
+      workloadCreated: false
+      secretsRequired: true  # pragma: allowlist secret
+      secretsIncludedInRepo: false
+
+  temporal-contract.yaml: |
+    temporalContract:
+      enabled: true
+      futureComponent: temporal
+      workloadCreated: false
+      durableExecutionRequired: true
+      databaseRequired: true
+
+  llm-api-contract.yaml: |
+    llmApiContract:
+      enabled: true
+      futureComponent: vllm-api
+      workloadCreated: false
+      requiredServiceName: llm-api
+      forbiddenServiceName: vllm
+      gpuRequiredLater: true
+      runtimeClassCreated: false
+
+  qdrant-rag-contract.yaml: |
+    qdrantRagContract:
+      enabled: true
+      futureComponent: qdrant
+      workloadCreated: false
+      qdrantIsDerivedIndex: true
+      sourceOfTruth: postgres_minio
+
+  network-policy-contract.yaml: |
+    networkPolicyContract:
+      enabled: true
+      futureNetworkPoliciesRequired: true
+      defaultDenyPlanned: true
+      allowOnlyDeclaredServicePaths: true
+
+  secrets-contract.yaml: |  # pragma: allowlist secret
+    secretsContract:
+      enabled: true
+      realSecretsInGit: false
+      requiredSecretMechanism: sealed-secrets-or-external-secrets
+      rotationRequiredBeforeProduction: true

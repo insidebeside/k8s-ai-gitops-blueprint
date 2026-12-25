@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - gotk-components.yaml
+  - gotk-sync.yaml
+  - stage12-sync.yaml
+  - stage13-sync.yaml
+  - stage14-sync.yaml
+  - stage16-health-placeholder-sync.yaml
+  - stage19-cabinet-api-placeholder-sync.yaml
+  - stage25e-cabinet-api-real-sync.yaml
+  - stage32f-sealed-secrets-sync.yaml
+  - stage32g-secrets-sync.yaml
+  - stage51-cnpg-operator-sync.yaml
+  - stage59-postgres-cluster-sync.yaml

@@ -1,0 +1,15 @@
+{
+  "globs": [
+    "*.md",
+    "apps/**/*.md",
+    "gitops/**/*.md",
+    "scripts/**/*.md"
+  ],
+  "config": {
+    "default": true,
+    "MD013": false,
+    "MD025": false,
+    "MD029": false,
+    "MD060": false
+  }
+}

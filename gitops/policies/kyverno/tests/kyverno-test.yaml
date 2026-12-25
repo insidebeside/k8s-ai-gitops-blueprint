@@ -1,0 +1,53 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: k8s-ai-gitops-blueprint-policy-tests
+policies:
+  - ../forbid-vllm-service-name.yaml
+  - ../require-hardened-pods.yaml
+  - ../require-image-digest.yaml
+resources:
+  - resources.yaml
+results:
+  - policy: forbid-vllm-service-name
+    rule: block-service-named-vllm
+    resources:
+      - llm-api
+    kind: Service
+    namespace: stailsai
+    result: pass
+  - policy: forbid-vllm-service-name
+    rule: block-service-named-vllm
+    resources:
+      - vllm
+    kind: Service
+    namespace: stailsai
+    result: fail
+  - policy: require-hardened-pods
+    rule: check-hardened-pod-security
+    resources:
+      - compliant-api-pod
+    kind: Pod
+    namespace: stailsai
+    result: pass
+  - policy: require-hardened-pods
+    rule: check-hardened-pod-security
+    resources:
+      - insecure-root-pod
+    kind: Pod
+    namespace: stailsai
+    result: fail
+  - policy: require-image-digest
+    rule: check-image-digest-pin
+    resources:
+      - compliant-api-pod
+    kind: Pod
+    namespace: stailsai
+    result: pass
+  - policy: require-image-digest
+    rule: check-image-digest-pin
+    resources:
+      - mutable-tag-pod
+    kind: Pod
+    namespace: stailsai
+    result: fail

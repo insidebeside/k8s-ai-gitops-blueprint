@@ -1,0 +1,39 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: stailsai-core-policies
+  namespace: stailsai
+  labels:
+    app.kubernetes.io/name: stailsai-core-policies
+    app.kubernetes.io/part-of: stailsai-production-runtime
+data:
+  infrastructure-routing-policy.yaml: |
+    infrastructureRoutingPolicy:
+      version: "1.6-lts-governance-0.1"
+      backlog:
+        freshEventsAlwaysWin: true
+        maxReplayRps: 10
+        maxReplayConcurrent: 5
+
+  semantic-integrity-policy.yaml: |
+    semanticIntegrityPolicy:
+      enabled: true
+      densityPrefilter:
+        enabled: true
+        warningDensity: 0.20
+        blockDensity: 0.40
+      skeleton:
+        minSkeletonScoreForExternalFallback: 0.70
+        minSkeletonScoreForAutoCrmWrite: 0.85
+
+  crm-write-gate-policy.yaml: |
+    crmWriteGatePolicy:
+      enabled: true
+      requireHumanApprovalForLowConfidenceWrites: true
+      minConfidenceForAutoWrite: 0.85
+
+  external-fallback-safety-policy.yaml: |
+    externalFallbackSafetyPolicy:
+      enabled: true
+      noSensitiveDataToExternalModels: true
+      requireRedactionBeforeExternalFallback: true
